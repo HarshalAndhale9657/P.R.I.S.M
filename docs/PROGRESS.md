@@ -5,6 +5,66 @@ Running worklog — the **memory of *what happened when***. Newest first. One en
 
 ---
 
+## 2026-09-14 — Fixtures that look like real manuscripts, and the two bugs they found in an hour (ADR-0033)
+
+**The item this closes was written as a lesson, not a task.** ADR-0026 and ADR-0028 were both silent, both sat
+between the user's text and the encoder, and both survived a fully green suite — because every fixture in it was
+clean, unwrapped, one-sentence-per-line prose. A suite that cannot fail on realistic input is not evidence about
+realistic input.
+
+**The fixture.** One canonical manuscript carrying what real papers carry: `p = 0.004`, `95% CI [0.81, 0.85]`,
+`et al.`, `approx.`, `Fig.`, `i.e.`, `J. R. Firth`, a markdown table, a bulleted list, a URL with dots, and a
+reference list. `flowed()` and `wrapped()` render it from **one source** via stdlib `textwrap`, so "same prose, two
+layouts" is a structural guarantee rather than something a maintainer keeps true by hand — precisely what ADR-0028
+violated. A companion source holds one passage verbatim and one true paraphrase, because ADR-0028's symptom was
+*silence*, and silence is only visible against an expected match.
+
+**It found two production bugs on the first run.**
+
+1. **A line wrapping after `;` or `:` stayed split.** Neither ends a sentence, but both were in the "already ended
+   a sentence" lookbehind. Academic prose is full of semicolons and wrapping is blind to them. Measured on the
+   fixture with everything else held constant — same code path, only the layout differs:
+
+   | rule | flowed | wrapped | sentences that differ |
+   |---|---|---|---|
+   | old | 17 | 19 | **3** (one sentence became three fragments) |
+   | new | 17 | 17 | **0** |
+
+   The casualty was the statistics sentence — `F1 of 0.83`, `95% CI [0.81, 0.85]`, `p = 0.004` — embedded as three
+   unrelated pieces instead of one. ADR-0028's bug in a narrower disguise.
+
+2. **`## References` was not recognised as a bibliography heading.** The pattern allowed no markdown markers, and
+   `.md` is an accepted upload type — so a markdown manuscript's entire reference list was compared against.
+   Bibliographies repeat across papers *by design*; that is the whole reason the exclusion exists.
+
+**The fix went deeper than the symptom.** Widening the character class would have been the third patch to the same
+regex, so `_unwrap` is now a small explicit function: **join unless the previous line ended a sentence, or either
+side is structural.** The old rule additionally demanded the continuation begin `[a-z0-9(]` as a proxy for "not
+structural" — and that proxy rejected continuations beginning with a capital (`described by` / `Smith et al.`), an
+operator (`p` / `= 0.004`), a quote, or a bracketed citation. Every rejection put a newline back inside a sentence.
+Structure is now excluded by *naming* structure. A table-driven test pins all nine cases.
+
+**A correction I made to myself mid-measurement.** My first impact run reported "100% of prose mangled". It was
+wrong: it compared the old unwrap path against the new *parser*, so the bibliography fix was folded in and inflated
+the number. Re-run with only the unwrap rule varying, the honest answer is three sentences, one paragraph. The
+smaller number is the one in the ADR.
+
+**And a test against a PDF nobody wrote for us.** Every other parser test builds its fixture with PyMuPDF — the
+same library the parser uses, so it shares its assumptions. ADR-0028 was found by pointing the parser at a real
+paper, so that is now a test: `PRISM_NETWORK_TESTS=1` parses a real arXiv PDF and asserts whole sentences (median
+≥ 8 words), an excluded bibliography, no page numbers as prose, and exact offset round-tripping. It runs in CI's
+e2e job and **skips rather than fails** when arXiv is unreachable — the subject is our parser, not someone else's
+uptime, and a build reddened by a rate limiter trains people to ignore it. All five pass against
+*Attention Is All You Need*.
+
+**Verified:** 43 new fixture tests + 5 network tests · full suite green · lint clean. Tests 287 → **330**.
+
+**Known limitation, recorded not hidden:** a line ending in an abbreviation's period (`… Wang et al.` at a break)
+still reads as a sentence end while unwrapping. At that layer `.` is genuinely ambiguous; the splitter knows
+better but runs afterwards, when a newline is already absolute to it.
+
+---
+
 ## 2026-09-07 (cont.) — W10: the report says what it can, and the loop closes (ADR-0032)
 
 **The last promised stage.** The pipeline has said `… → triage → coach → report` since ADR-0019. Report is now

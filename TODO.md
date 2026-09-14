@@ -32,10 +32,6 @@ Check items off with a date. Newest priorities on top.
       was truncating every sentence containing a decimal (ADR-0026). The pair-based numbers are unaffected — those
       never went through the splitter — but any claim about a *document* check did. Fold this into the W6
       re-measurement rather than repeating the synthetic probe. _(S)_
-- [ ] **Realistic fixtures, so this bug class fails loudly.** Two silent bugs in one day (ADR-0026, ADR-0028) both
-      sat between the user's text and the encoder, and both survived a green suite because every fixture was clean,
-      unwrapped prose. Add a real-manuscript fixture — hard-wrapped text, statistics, `et al.`, a table — and check
-      the parser against a downloaded OA PDF in the E2E. _(S)_
 - [ ] **Widen the numeric guard's coverage, or decide not to** (ADR-0026). It is silent on the 53–90% of pairs
       where one side states no number. The same "same shape, different facts" idea extends to named entities and
       dates; both need the same measure-first treatment, and "not worth it" is a valid answer. _(M)_
@@ -61,6 +57,10 @@ Check items off with a date. Newest priorities on top.
 - [ ] (If institutional) SOC 2, LTI 1.3, SSO.
 
 ## ✅ Done
+- [x] 2026-09-14 — **Realistic fixtures + the two bugs they found** (ADR-0033): a manuscript fixture with
+      statistics, abbreviations, a table and a bibliography, rendered flowed/wrapped from one source; a real-arXiv-PDF
+      test in CI. Found and fixed: lines wrapping after `;`/`:` stayed split (one sentence became three fragments),
+      and `## References` was not recognised so markdown bibliographies were matched against. Tests 287 → 330.
 - [x] 2026-09-07 — **W10 report + re-check** (ADR-0032): `services/report.py`; every result carries `report`,
       `compare_to` adds `recheck`; UI panel + export; fixed ADR-0031's engine fields missing from the schema.
       Tests 275 → 287 (+18 Postgres-only; 305 total).

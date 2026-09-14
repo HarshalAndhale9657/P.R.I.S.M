@@ -76,11 +76,14 @@ CI (`.github/workflows/ci.yml`) runs all of these. Check a push without `gh`:
   counts real matches as false positives. Never quote a corpus FPR without `--pool-only`, `--drop-above` or reading
   the `--examples` dump. And note **relevance beats size**: a *retrieved* 100-sentence corpus behaves like a random
   1 000–3 000-sentence one, so the size scaling counteracts the smaller half of the effect.
-- **Plain text is unwrapped before matching** (`document_parser._unwrap`, ADR-0028): a line break is joined only
-  when the previous line does not finish a sentence and the next begins lower-case. Without it a 60-column `.txt`
-  manuscript is compared line by line — measured, that turned a real paraphrase from **0 matches into 2 at 0.875**.
-  PDFs go through `_clean_block` instead; the paths differ because their inputs do, but the same prose must read
-  the same either way (there is a test).
+- **Plain text is unwrapped before matching** (`document_parser._unwrap`, ADR-0028 / ADR-0033): a line break is
+  joined **unless the previous line ended a sentence (`.!?`), or either side is structural** (heading, list item,
+  table row, blockquote, code fence). Without it a 60-column `.txt` manuscript is compared line by line — measured,
+  that turned a real paraphrase from **0 matches into 2 at 0.875**. The rule used to also require the continuation
+  to begin `[a-z0-9(]`, which rejected real continuations starting with a capital, an operator (`p` / `= 0.004`), a
+  quote or a citation — don't reintroduce a character-class proxy for "not structural"; name structure instead.
+  PDFs go through `_clean_block`; the paths differ because their inputs do, but the same prose must read the same
+  either way (`test_realistic_manuscript.py` pins it).
 - **Sentence splitting lives in `plagiarism_matcher.split_sentences`** (ADR-0026), and its exceptions are load-
   bearing: a period between digits, a listed abbreviation, an initial or a following lower-case letter is not a
   boundary. The naive version truncated every sentence containing a decimal and *dropped* the remainder. If you
@@ -119,6 +122,9 @@ CI (`.github/workflows/ci.yml`) runs all of these. Check a push without `gh`:
   `utils/context.py`. `python -c "import worker"` must work cold — it is the regression check.
 - Every result's `engine` block drives the report's method footer — never hard-code thresholds in copy.
 - Triage guidance must never suggest evasion; `tests/test_triage.py::test_guidance_never_suggests_evasion` enforces it.
+- **Test against `tests/fixtures/` (ADR-0033), not hand-written clean prose.** Three parser bugs in this project were
+  silent and survived a green suite because every fixture was tidy. `flowed()`/`wrapped()` render the same manuscript
+  two ways; `PRISM_NETWORK_TESTS=1 pytest tests/test_real_pdf_network.py` parses a real arXiv PDF.
 - Frontend: vanilla JS, `esc()` everything before `innerHTML`, CSS variables only, don't rename IDs the JS reads.
 - When you change product shape: add an ADR, update CHANGELOG `[Unreleased]`, log the session in `docs/PROGRESS.md`.
 

@@ -30,6 +30,7 @@ cd backend
 venv\Scripts\python -m ruff check .                     # lint (blocking in CI)
 venv\Scripts\python -m pytest                           # offline unit + API tests; coverage floor 80%
 venv\Scripts\python scripts\eval_matcher.py             # synthetic smoke — NOT a quality claim
+set PRISM_NETWORK_TESTS=1 && venv\Scripts\python -m pytest tests/test_real_pdf_network.py   # parser vs a real arXiv PDF
 venv\Scripts\python -m eval.fetch_datasets stsb mrpc    # once; then:
 venv\Scripts\python -m eval.run_pairs stsb mrpc --gate  # the real benchmark + regression gates
 cd ..\e2e && npm install && node run.mjs                # browser E2E (needs both servers up)

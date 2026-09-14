@@ -5,6 +5,30 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### 2026-09-14 — Realistic fixtures, and the two parser bugs they found (ADR-0033)
+
+#### Added
+- **`tests/fixtures/`** — one canonical manuscript with statistics, `et al.`, initials, a table, a list, a URL and
+  a reference list, rendered `flowed()` and `wrapped()` from a single source via stdlib `textwrap` so "same prose,
+  two layouts" is structurally guaranteed. A companion source gives one verbatim passage and one true paraphrase,
+  so tests assert matches are *found* — the ADR-0028 symptom was silence.
+- **`tests/test_realistic_manuscript.py`** (43 tests) — the ADR-0028 and ADR-0026 invariants, abbreviation/initial/
+  URL handling, table and list preservation, bibliography exclusion, the same manuscript as a multi-page PDF, and
+  a table-driven spec for the line-join rule.
+- **`tests/test_real_pdf_network.py`** — parses a real arXiv PDF (`PRISM_NETWORK_TESTS=1`; run in CI's e2e job,
+  skips rather than fails if arXiv is unreachable).
+
+#### Fixed
+- **A line wrapping after `;` or `:` stayed split** — neither ends a sentence, but both sat in the "already ended a
+  sentence" lookbehind. On the fixture this broke the statistics sentence into three fragments, embedded as three
+  unrelated pieces. `_unwrap` rewritten as an explicit function: join unless the previous line ended a sentence or
+  either side is structural. This also fixes continuations that begin with a capital, an operator, a quote or a
+  bracketed citation, all of which the old `[a-z0-9(]` lookahead rejected.
+- **`## References` was not recognised as a bibliography heading**, so a markdown manuscript's whole reference list
+  was matched against — bibliographies repeat across papers by design, which is what the exclusion is for. The
+  heading pattern now accepts markdown hashes and bold/italic markers.
+
+
 ### 2026-09-07 — Submission-risk report + before/after re-check (W10, ADR-0032)
 
 #### Added

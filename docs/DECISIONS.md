@@ -905,3 +905,46 @@ lowers similarity) · a `compare_to` ownership test · 287 passed / 18 skipped w
 **Consequences:** The pipeline's promised shape is complete and every stage is real. What the report *cannot*
 say — how a specific journal's checker will score the same manuscript — it says it cannot. W11 (payments +
 legal) and W12 (polish + launch) remain, and both need the owner before code.
+
+## ADR-0033 — Fixtures that look like real manuscripts; and the two bugs they found on day one
+**Status:** Accepted (2026-09-14)
+**Context:** ADR-0026 (the splitter truncated any sentence containing a decimal and dropped the remainder) and
+ADR-0028 (hard-wrapped `.txt`/`.md` was compared line by line) were both silent, both sat between the user's text
+and the encoder, and **both survived a fully green suite**. They survived for one reason: every fixture in that
+suite was clean, unwrapped, one-sentence-per-line prose with no decimals, no abbreviations, no tables and no
+citations. Nothing in it resembled a document a person would upload. A suite that cannot fail on realistic input
+is not evidence about realistic input.
+**Decision:**
+1. **One canonical realistic manuscript** (`tests/fixtures/`) carrying what real papers carry: statistics
+   (`p = 0.004`, `95% CI [0.81, 0.85]`), abbreviations (`et al.`, `approx.`, `Fig.`, `i.e.`), author initials, a
+   markdown table, a bulleted list, a URL with dots, and a reference list. A companion source document contains one
+   passage of it **verbatim** and a genuine **paraphrase** of another, so tests can assert matches are *found* —
+   ADR-0028's symptom was silence, and silence is only visible against an expected match.
+2. **`flowed()` and `wrapped()` are generated from one source** with stdlib `textwrap`. "Same prose, two layouts"
+   is then a structural guarantee rather than something a maintainer must keep true by hand — which is exactly
+   what ADR-0028 violated. Prose is wrapped; tables and lists are not, because authors do not wrap those either.
+3. **The invariant is sentence-level, not byte-level.** Wrapping may legitimately leave a newline *between* two
+   sentences, and that is harmless because the splitter ends a sentence on `\n` as it does on `.`. Asserting byte
+   equality would have been a false bar; asserting the sentences and the whitespace-collapsed prose is the real one.
+4. **A network-gated test parses a real arXiv PDF** (`PRISM_NETWORK_TESTS=1`, run in CI's e2e job). Every other
+   parser test builds its fixture with the same library the parser uses, so it shares its assumptions; ADR-0028 was
+   found only by pointing the parser at a real paper. A fetch failure **skips rather than fails** — the subject is
+   our parser, not arXiv's uptime, and a build reddened by someone else's rate limiter trains people to ignore it.
+**The two bugs it found immediately:**
+* **A line wrapping after a semicolon stayed split.** `;` and `:` were in the "already ended a sentence" lookbehind,
+  but neither ends a sentence. Academic prose is full of semicolons and wrapping is blind to them. Measured on the
+  fixture, holding everything else constant: wrapping alone broke the statistics sentence into **three fragments**,
+  embedded as three unrelated pieces instead of one sentence. ADR-0028's bug in a narrower disguise.
+* **`## References` was not recognised as a bibliography heading.** The regex allowed no markdown markers, and
+  `.md` is an accepted upload type — so a markdown manuscript's entire reference list was matched against. That is
+  the precise false-positive source the exclusion exists to prevent, since bibliographies repeat across papers by
+  design.
+**Consequences:** `_unwrap` was rewritten from a regex to a small explicit function. The rule is now **join unless
+the previous line ended a sentence, or either side is structural** (heading, list item, table row, blockquote, code
+fence). The old rule additionally required the continuation to begin `[a-z0-9(]` as a proxy for "not structural";
+that proxy rejected real continuations beginning with a capital (`described by` / `Smith et al.`), an operator
+(`p` / `= 0.004`), a quote, or a bracketed citation — and every rejection put a newline back into the middle of a
+sentence. Structure is now excluded by naming structure rather than by guessing at its opposite.
+**Known limitation, recorded rather than hidden:** a line ending in an abbreviation's period (`… Wang et al.` at a
+line break) still reads as a sentence end during unwrapping, because at that layer `.` is genuinely ambiguous. The
+splitter knows better but runs afterwards, by which point a newline is absolute to it.

@@ -29,8 +29,14 @@ import pymupdf
 logger = logging.getLogger(__name__)
 
 _WORD_RE = re.compile(r"\w+(?:['’]\w+)*", re.UNICODE)
+# A bibliography heading, however the author marked it up. Markdown hashes and bold/italic
+# markers are allowed because `.md` is an accepted upload type and `## References` is how a
+# markdown manuscript writes this — without them the reference list is matched against, which
+# is the exact false-positive source the exclusion exists to prevent (ADR-0033).
 _BIB_HEADING_RE = re.compile(
-    r"^\s*(?:\d+\.?\s*)?(references?|bibliography|works\s+cited|cited\s+works|literature\s+cited)\s*[:.]?\s*$",
+    r"^\s*#{0,6}\s*(?:\d+\.?\s*)?[*_]{0,2}"
+    r"(references?|bibliography|works\s+cited|cited\s+works|literature\s+cited)"
+    r"[*_]{0,2}\s*[:.]?\s*$",
     re.IGNORECASE,
 )
 _PAGE_NUMBER_RE = re.compile(r"^\s*(?:page\s*)?\d{1,4}(?:\s*(?:of|/)\s*\d{1,4})?\s*$", re.IGNORECASE)
@@ -105,10 +111,27 @@ def _plaintext_blocks(data: bytes) -> List[Tuple[Optional[int], str]]:
     return [(None, _unwrap(chunk.strip())) for chunk in re.split(r"\n\s*\n", raw) if chunk.strip()]
 
 
-# A hard-wrapped line: it does not finish a sentence, and the next line continues it in
-# lower case. Markdown/plain-text manuscripts are routinely wrapped at 72-80 columns.
-_HARD_WRAP_RE = re.compile(r"(?<![.!?:;])\n(?=[a-z0-9(])", re.UNICODE)
 _WRAP_HYPHEN_RE = re.compile(r"(\w)-\n(\w)", re.UNICODE)
+
+# A line that is its own structural element, not the continuation of the one above:
+# a markdown heading, a bullet or numbered list item, a table row, a blockquote, a code
+# fence. Neither side of a join may be one of these.
+_STRUCTURAL_LINE_RE = re.compile(r"^(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|\||>|```|~~~|={3,}$|-{3,}$)")
+_SENTENCE_ENDERS = ".!?"
+
+
+def _is_structural(line: str) -> bool:
+    return bool(_STRUCTURAL_LINE_RE.match(line.strip()))
+
+
+def _continues_previous_line(prev: str, line: str) -> bool:
+    """Whether `line` is the wrapped continuation of `prev` rather than something new."""
+    p, n = prev.rstrip(), line.strip()
+    if not p or not n:
+        return False
+    if _is_structural(p) or _is_structural(n):
+        return False
+    return p[-1] not in _SENTENCE_ENDERS
 
 
 def _unwrap(text: str) -> str:
@@ -121,12 +144,30 @@ def _unwrap(text: str) -> str:
     punctuation side, arriving through the layout door on the text-input path only (PDFs
     go through `_clean_block`, which already collapses line breaks).
 
-    A line break is only joined when the previous line does not finish a sentence *and*
-    the next begins lower-case: that is what wrapping looks like. Headings, list items and
-    anything starting with a capital keep their break, so a bulleted list is still a list.
+    The rule is: **join unless the previous line ended a sentence, or either side is a
+    structural line.** This replaced a regex that additionally required the continuation to
+    begin `[a-z0-9(]` (ADR-0033). That proxy for "not structural" rejected too much — real
+    continuations begin with a capital (`described by` / `Smith et al.`), an operator
+    (`p` / `= 0.004`), a quote or a bracketed citation — and every rejection put a newline
+    back into the middle of a sentence, which is exactly the bug this function exists to
+    prevent. Structure is now excluded by naming structure, not by guessing at its opposite.
+
+    Known limitation: a line ending in an abbreviation's period (`... Wang et al.` at a line
+    break) still reads as a sentence end here, because at this layer `.` is genuinely
+    ambiguous. The splitter knows better, but it runs afterwards and a newline is absolute
+    to it. Rare enough to leave, recorded rather than hidden.
     """
     text = _WRAP_HYPHEN_RE.sub(r"\1\2", text)          # "informa-\ntion" -> "information"
-    return _HARD_WRAP_RE.sub(" ", text)
+    lines = text.split("\n")
+    if len(lines) < 2:
+        return text
+    out = [lines[0]]
+    for line in lines[1:]:
+        if _continues_previous_line(out[-1], line):
+            out[-1] = out[-1].rstrip() + " " + line.strip()
+        else:
+            out.append(line)
+    return "\n".join(out)
 
 
 # ── PDF ──────────────────────────────────────────────────────────────────────
