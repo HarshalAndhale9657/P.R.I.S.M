@@ -73,6 +73,18 @@ jobs:
       - name: Matcher smoke (synthetic 32-case set — a tripwire, NOT a quality gate; ADR-0017)
         run: python scripts/eval_matcher.py
 
+      # The parser, against a PDF nobody wrote for it (ADR-0033). Every other parser test
+      # builds its fixture with PyMuPDF — the same library the parser uses — so it shares its
+      # assumptions; ADR-0028 was found only by pointing the parser at a real paper. Lives in
+      # this job because it is the one with the dev dependencies and the model cache. The
+      # default suite above stays offline: this runs only with PRISM_NETWORK_TESTS=1, and it
+      # SKIPS rather than fails when arXiv is unreachable — the subject is our parser, not
+      # someone else's uptime, and a build reddened by a rate limiter teaches nothing.
+      - name: Parser vs a real open-access PDF (network; skips if unreachable)
+        env:
+          PRISM_NETWORK_TESTS: "1"
+        run: pytest -q tests/test_real_pdf_network.py -rs
+
   # ── 2. Production image builds and answers /health/ready ───────────────────
   docker:
     name: Docker (build + readiness smoke)
@@ -151,16 +163,6 @@ jobs:
       - name: Run E2E specs (offline set)
         working-directory: e2e
         run: node run.mjs
-
-      # The parser, against a PDF nobody wrote for it (ADR-0033). Every other parser test
-      # builds its fixture with the same library the parser uses; ADR-0028 was only found by
-      # pointing it at a real paper. Skips (does not fail) if arXiv is unreachable — the
-      # subject is our parser, not someone else's uptime.
-      - name: Parser vs a real open-access PDF
-        working-directory: backend
-        env:
-          PRISM_NETWORK_TESTS: "1"
-        run: pytest -q tests/test_real_pdf_network.py -rs
 
       - name: Upload screenshots + logs
         if: always()
