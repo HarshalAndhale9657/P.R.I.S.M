@@ -62,7 +62,8 @@ CI (`.github/workflows/ci.yml`) runs all of these. Check a push without `gh`:
 - `backend/training/` — W5 cross-encoder fine-tune kit (needs a GPU session; self-gating).
 - `frontend/` — `index.html` + `js/check.js` + `css/styles.css`; no build step; API base via `<meta name="prism-api-base">`.
 - `e2e/` — Playwright specs + fixtures (`node run.mjs`; `E2E_NETWORK=1` adds the OpenAlex spec).
-- `deploy/` — `docker-compose.yml` + `Caddyfile` + runbook for the single-VPS deployment.
+- `deploy/` — `docker-compose.yml` + `Caddyfile` + runbook for the single-VPS deployment; `VERCEL.md` for the public
+  demo (ADR-0034: `p-r-i-s-m` = `frontend/`, `prism-api` = `backend/Dockerfile.vercel`, both deploy from `main`).
 - `research/` — historical record of the pre-pivot engine. `research/datasets/pan/` is untracked and off-limits (ADR-0016).
 
 ## Conventions & gotchas
@@ -120,6 +121,13 @@ CI (`.github/workflows/ci.yml`) runs all of these. Check a push without `gh`:
 - **Import layering:** `worker` → `pipeline`/`services`/`utils`; never `worker` → `app` except `app.settings`/
   `app.schemas`. `app/__init__` resolves `create_app` lazily for exactly this reason; context vars live in
   `utils/context.py`. `python -c "import worker"` must work cold — it is the regression check.
+- **The public demo is serverless (ADR-0034).** `prism-api` on Vercel scales to zero and the next request may hit
+  another instance, so nothing may depend on work continuing after a response: the frontend submits
+  `POST /check?wait=true` (200 + the finished check; 202 + poll only past `PRISM_MAX_WAIT_SECONDS`). Uploads are
+  capped at 4 MiB there — the page reads caps from `/health → limits`, never hard-code them. `Dockerfile.vercel`
+  must track `Dockerfile` (`tests/test_deploy_config.py`). The page gets the API origin only at Vercel build time
+  (`frontend/scripts/vercel-build.mjs` ← `PRISM_API_BASE`); keep the checked-in meta **empty** or local dev and
+  E2E would call production. The `prism-api` build is skipped unless the pushed **tip** commit touches `backend/`.
 - Every result's `engine` block drives the report's method footer — never hard-code thresholds in copy.
 - Triage guidance must never suggest evasion; `tests/test_triage.py::test_guidance_never_suggests_evasion` enforces it.
 - **Test against `tests/fixtures/` (ADR-0033), not hand-written clean prose.** Three parser bugs in this project were
@@ -130,9 +138,11 @@ CI (`.github/workflows/ci.yml`) runs all of these. Check a push without `gh`:
 
 ## Current priorities
 
-**State as of 2026-09-07** (`main` @ `5032bc6` + the ADR-0032 pass, 287 tests + 18 Postgres-only (305 vs an embedded Postgres), lint clean, E2E 2/2, audit clean):
+**State as of 2026-11-06** (ADR-0034 pass: 369 tests + 18 Postgres-only, lint clean, E2E 2/2):
 W1–W4b + W8 shipped · licensed PolyForm Noncommercial 1.0.0 · PAN purged from history.
-Full narrative in [`docs/PROGRESS.md`](docs/PROGRESS.md) (newest entry first); decisions in ADR-0018…0032.
+**Public demo live** at `https://p-r-i-s-m-psi.vercel.app` → API `https://prism-checker-api.vercel.app`
+([`deploy/VERCEL.md`](deploy/VERCEL.md)). Until 2026-11-06 the site had no backend at all and every check 404'd.
+Full narrative in [`docs/PROGRESS.md`](docs/PROGRESS.md) (newest entry first); decisions in ADR-0018…0034.
 
 **Next, in order:**
 1. **W6 — first deploy.** `deploy/README.md` is a complete runbook; it needs a VPS and nothing else. On the box:
@@ -153,7 +163,9 @@ Full narrative in [`docs/PROGRESS.md`](docs/PROGRESS.md) (newest entry first); d
    **What remains — W11 payments + legal, W12 polish + launch — needs the owner's accounts and decisions first.**
 
 **Owner decisions still open** (TODO 🔴, none blocking): the legal copyright holder for `NOTICE`; consent from
-three past teammates for ~176 surviving boilerplate lines; confirming the old Vercel/Render demo is offline.
+three past teammates for ~176 surviving boilerplate lines; **suspending the old Render service**
+(`p-r-i-s-m.onrender.com` still serves the deleted stylometric engine — confirmed live 2026-11-06; no Render
+credentials on this machine).
 
 **Before claiming anything works, run the Verify block above.** This project's rule is that a number is only
 real if it was measured — two defaults changed on 2026-09-06 purely because measurement contradicted intuition.

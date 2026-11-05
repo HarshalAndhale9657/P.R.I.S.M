@@ -7,8 +7,12 @@ draws on (or search open-access abstracts), and get every verbatim, paraphrased 
 localized to the character, attributed to its source, and labelled with an explicit confidence band.
 It is a **self-check aid, not a verdict**, and it never claims more than it has measured.
 
-> **Status (2026-09-06):** the checker is functional and honestly benchmarked; it is **not yet a public service**.
-> No accounts, no persistence, no paid tier — those are weeks 7–12 of [`docs/LAUNCH_PLAN.md`](docs/LAUNCH_PLAN.md).
+> **Live demo: [p-r-i-s-m-psi.vercel.app](https://p-r-i-s-m-psi.vercel.app)** · API docs:
+> [prism-checker-api.vercel.app/docs](https://prism-checker-api.vercel.app/docs). Free hosting that sleeps when idle,
+> so the first check after a quiet spell takes longer; up to 4 MB per check ([`deploy/VERCEL.md`](deploy/VERCEL.md)).
+>
+> **Status (2026-11-06):** the checker is functional and honestly benchmarked; the demo above is not yet a paid
+> service. No accounts, no persistence, no paid tier — those are weeks 7–12 of [`docs/LAUNCH_PLAN.md`](docs/LAUNCH_PLAN.md).
 > Longer-term direction: an honest *publication-readiness coach* (ADR-0014) that triages each flag and coaches
 > the legitimate fix. **It will never include detection-evasion** (no auto-rewrite-to-lower-similarity, no "AI humanizer").
 
@@ -84,7 +88,8 @@ First check downloads the ~470 MB embedding model once. Configuration: [`backend
 **Tests:** `cd backend && venv/Scripts/pytest` (102 offline tests) · `ruff check .` · browser E2E in [`e2e/`](e2e/)
 · real benchmark `python -m eval.fetch_datasets stsb mrpc && python -m eval.run_pairs stsb mrpc --gate`.
 
-**Deploy:** one VPS, Docker Compose + Caddy — [`deploy/README.md`](deploy/README.md).
+**Deploy:** one VPS, Docker Compose + Caddy — [`deploy/README.md`](deploy/README.md). The public demo runs on
+Vercel (static frontend + the API as a container) — [`deploy/VERCEL.md`](deploy/VERCEL.md).
 
 ## Project map
 

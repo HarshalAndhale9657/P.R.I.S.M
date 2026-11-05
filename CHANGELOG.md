@@ -5,6 +5,38 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### 2026-11-06 — The public demo gets a backend (ADR-0034)
+
+#### Fixed
+- **Every check on the live site failed with "Check failed (404)."** The Vercel project served `frontend/` alone and
+  the page called `/api/v1/check` on its own origin; no backend had been deployed since ADR-0018. Reproduced in a
+  headless browser against production before any change.
+- The academic-search toggle said it matches "abstracts, not full text" — wrong since W4b fetches open-access full
+  text. It now says full text where a PDF is available, otherwise the abstract.
+- The frontend refused `.md` uploads the API accepts.
+- Reference files over the size cap, empty or of the wrong type were dropped **silently**; the page now says which
+  were left out (a silently dropped source reads as "checked, nothing found").
+- The header's "API" link pointed at `/docs`, which prod disables; it now follows `/health → docs_url` and hides
+  itself when there are no docs.
+
+#### Added
+- **`POST /api/v1/check?wait=true`** — holds the request until the check finishes (≤ `PRISM_MAX_WAIT_SECONDS`,
+  default 240) and answers 200 with the same body as `GET /check/{id}`; falls back to 202 + polling past the budget.
+  Shielded, so a client disconnect cannot strand a queued job. For scale-to-zero hosts, where nothing is guaranteed
+  to run after the response.
+- **`/health → limits`** (file, request, reference count, wait budget) and **`docs_url`**, so a client can refuse an
+  oversized upload before sending it.
+- **`PRISM_DOCS_ENABLED`** — serve `/docs` in prod (default unchanged: off in prod).
+- **`backend/Dockerfile.vercel`** — the VPS image adapted to the Vercel Container Runtime (port from `$PORT`, one
+  torch thread, 4 MiB body caps, trusted proxy).
+- **`frontend/vercel.json` + `frontend/scripts/vercel-build.mjs`** — builds `dist/` with the API origin from
+  `PRISM_API_BASE`; fails the Vercel build when it is missing. The checked-in page is unchanged.
+- **Checker status line** under the button: pings `/health` on load (which also starts a cold container), says when
+  the checker is waking up or unreachable, and loads the upload caps.
+- An elapsed-time counter on the progress label; a plain message for a platform 413 and for an unreachable API; a
+  re-check whose earlier job is gone retries without `compare_to` instead of failing.
+- `tests/test_serverless.py` (11) and `tests/test_deploy_config.py` (5); `deploy/VERCEL.md` runbook.
+
 ### 2026-09-14 — Realistic fixtures, and the two parser bugs they found (ADR-0033)
 
 #### Added

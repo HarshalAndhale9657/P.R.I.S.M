@@ -948,3 +948,45 @@ sentence. Structure is now excluded by naming structure rather than by guessing 
 **Known limitation, recorded rather than hidden:** a line ending in an abbreviation's period (`… Wang et al.` at a
 line break) still reads as a sentence end during unwrapping, because at that layer `.` is genuinely ambiguous. The
 splitter knows better but runs afterwards, by which point a newline is absolute to it.
+
+## ADR-0034 — The public demo had no backend; host it as a Vercel container and let one request carry a check
+**Status:** Accepted (2026-11-06)
+**Context:** The frontend has been deployed to Vercel (`p-r-i-s-m-psi.vercel.app`) from `main` on every push since
+the hackathon, with Root Directory `frontend/` and no build step. The backend was never deployed anywhere since the
+re-architecture (ADR-0018/0019): the page calls its own origin for `/api/v1/check`, and Vercel answers **404**. Measured
+in a headless browser against production on 2026-11-06: every check failed in ~9 s with *"Check failed (404)."* The
+old Render service (`p-r-i-s-m.onrender.com`) is still up but serves the **deleted** stylometric engine
+(`/api/analyze`, `/api/cluster`, …), which this frontend cannot talk to and should not. The VPS runbook (W6) still
+needs a VPS nobody has bought. Hugging Face **Docker** Spaces now require a paid plan for personal accounts, and
+Render's free tier (512 MB) cannot hold torch plus the 470 MB bi-encoder.
+**Decision:**
+1. **Host the API on the Vercel Container Runtime** as its own project (`prism-api`, Root Directory `backend/`,
+   `backend/Dockerfile.vercel`), on the same Hobby account as the frontend. Hobby gives 2 GB / 1 vCPU, a 300 s
+   request ceiling and a 4.5 MB request body, and scales to zero after 5 minutes idle. The image is the VPS image with
+   only the platform-forced differences (port from `$PORT`, one torch thread, body caps just under 4.5 MB,
+   proxy-trusted client IPs); `tests/test_deploy_config.py` pins the parts that would drift silently.
+2. **One request carries a check.** On a scale-to-zero host nothing is guaranteed to run after a response has gone,
+   and the next request may reach another instance whose in-memory job store is empty — so "202, then poll" is
+   unsound there. `POST /api/v1/check?wait=true` holds the request open (up to `PRISM_MAX_WAIT_SECONDS`, 240 s) and
+   answers **200 with exactly the body `GET /check/{id}` would**. Past the budget it falls back to 202 + polling.
+   The work still goes through the bounded executor, so the queue cap and its 503 are unchanged; the wait is
+   shielded so a client disconnect cannot cancel a still-queued job and strand it as `queued`. Without `wait`
+   nothing changes, and the VPS deploy works either way. The frontend always sends `wait=true`.
+3. **The API says what it accepts.** `/health` now carries `limits` (file, request, reference count, wait budget)
+   and `docs_url`. The frontend loads them on page load and refuses an oversized upload *before* sending it — a
+   platform 413 has no JSON detail. The same ping starts a cold container while the visitor is still choosing
+   files, and a status line under the button says, honestly, when the checker is waking up.
+4. **The frontend gets the API origin at build time.** `frontend/scripts/vercel-build.mjs` copies the site into
+   `dist/` and writes `PRISM_API_BASE` into `<meta name="prism-api-base">`; it **fails the build** if run on Vercel
+   without it, because shipping without it is precisely this bug. The checked-in page keeps the meta empty, so
+   local development, the E2E suite and the single-origin VPS deploy are untouched. Cross-origin calls go straight
+   to the API (CORS via `PRISM_ALLOWED_ORIGINS`) rather than through a Vercel rewrite, whose proxy cuts at 120 s.
+5. **API docs are opt-in in prod** (`PRISM_DOCS_ENABLED`); the demo turns them on and the header's "API" link
+   hides itself when `/health` reports `docs_url: null` instead of linking to a 404.
+**Consequences:** The demo is free and needs no second account, at the cost of a cold start (container + model)
+after five idle minutes, a **4 MB** upload cap, and Hobby's monthly CPU allowance. Job state is still per-instance:
+a before/after re-check whose earlier job lives on a different instance loses the comparison (the frontend retries
+without `compare_to` rather than failing the check). Setting `PRISM_DATABASE_URL` (ADR-0029) fixes that if it
+matters. **This is a demo host, not the W6 production target**: rerank latency and the confidence cutoff are still
+to be measured on the VPS, and nothing here changes a threshold or a model. The Render service should be suspended
+by its owner — it is a live public endpoint for an engine this project deleted for being near-noise.

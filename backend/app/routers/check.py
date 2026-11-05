@@ -4,13 +4,20 @@ P.R.I.S.M. — /api/v1/check
 Submit an originality check (202 + job id) and poll it. Validation that can
 fail fast (file type, per-file and aggregate size, reference count) happens
 here synchronously; everything expensive runs in the worker.
+
+``?wait=true`` (ADR-0034) holds the submission open until the worker finishes and
+answers 200 with the same body ``GET /check/{id}`` would. It exists for
+scale-to-zero hosts, where nothing is guaranteed to run once the response has
+gone and the next request may reach a different instance. The work still goes
+through the bounded executor, so the queue cap and its 503 apply unchanged.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import List, Optional, Tuple
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import JSONResponse
 
 from app.auth import Principal, current_principal
@@ -39,6 +46,8 @@ def _mb(n: int) -> int:
     status_code=202,
     response_model=SubmitCheckResponse,
     responses={
+        200: {"model": JobStatusResponse,
+              "description": "With `?wait=true`: the check finished within the wait budget (done or error)."},
         400: {"model": ErrorResponse}, 401: {"model": ErrorResponse}, 402: {"model": ErrorResponse},
         413: {"model": ErrorResponse}, 429: {"model": ErrorResponse}, 503: {"model": ErrorResponse},
     },
@@ -52,6 +61,9 @@ async def submit_check(
     use_academic: bool = Form(default=False, description="Also search OpenAlex + arXiv abstracts."),
     compare_to: Optional[str] = Form(default=None, description="Job id of an earlier check of this manuscript "
                                                                 "to compare against (before/after re-check)."),
+    wait: bool = Query(default=False, description="Hold the request until the check finishes (up to the server's "
+                                                  "`limits.max_wait_seconds`) and answer 200 with the result. "
+                                                  "Falls back to 202 + polling if it takes longer."),
 ):
     settings = request.app.state.settings
     runner: CheckRunner = request.app.state.runner
@@ -123,7 +135,7 @@ async def submit_check(
         previous_job_id=compare_to if previous is not None else None,
     )
     try:
-        rec = runner.submit(req, owner=principal.user_id if principal else None)
+        rec, finished = runner.start(req, owner=principal.user_id if principal else None)
     except QueueFull:
         return JSONResponse(
             status_code=503,
@@ -133,6 +145,18 @@ async def submit_check(
     if principal is not None:
         # Acceptance is what counts against the quota, not completion (see worker.usage).
         request.app.state.usage.record(principal.user_id)
+    if wait and settings.max_wait_seconds > 0:
+        try:
+            # shield: if the client goes away, cancelling this wait must not cancel a job that is
+            # still queued — that would leave it "queued" in the store forever.
+            await asyncio.wait_for(asyncio.shield(asyncio.wrap_future(finished)), timeout=settings.max_wait_seconds)
+        except TimeoutError:
+            logger.info("check outlived the %.0fs wait; answering 202", settings.max_wait_seconds)
+        else:
+            final = runner.status(rec.id)
+            if final is not None and final.status in ("done", "error"):
+                body = JobStatusResponse(job_id=final.id, status=final.status, result=final.result, error=final.error)
+                return JSONResponse(status_code=200, content=body.model_dump(mode="json"))
     return SubmitCheckResponse(job_id=rec.id, status="queued", status_url=f"/api/v1/check/{rec.id}")
 
 

@@ -463,6 +463,24 @@ a { color: inherit; }
 
 #btn-check { display: flex; margin: var(--space-xl) auto 0; }
 
+/* Checker reachability (ADR-0034): the demo host scales to zero, so say when it is waking up. */
+.api-status {
+    display: flex; align-items: center; justify-content: center; gap: var(--space-sm);
+    margin: var(--space-sm) auto 0; max-width: 560px; text-align: center;
+    font-size: var(--font-size-xs); color: var(--text-tertiary); line-height: 1.5;
+}
+.api-dot {
+    flex: none; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--text-tertiary);
+}
+.api-status[data-state="ready"] .api-dot   { background: var(--success); }
+.api-status[data-state="waking"] .api-dot,
+.api-status[data-state="checking"] .api-dot { background: var(--warning); animation: apiPulse 1.2s ease-in-out infinite; }
+.api-status[data-state="offline"] .api-dot { background: var(--danger); }
+.api-status[data-state="offline"]          { color: var(--text-secondary); }
+@keyframes apiPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .api-status .api-dot { animation: none; } }
+
 /* Progress (indeterminate) */
 .check-progress { max-width: 560px; margin: var(--space-lg) auto 0; }
 .progress-fill.indeterminate {

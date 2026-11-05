@@ -12,7 +12,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from app.schemas import EmbeddingCacheStats, HealthResponse, QueueStats
+from app.schemas import EmbeddingCacheStats, HealthResponse, QueueStats, UploadLimits
 from app.settings import APP_VERSION
 from services.embedding_cache import get_cache
 
@@ -38,6 +38,11 @@ def _snapshot(request: Request) -> HealthResponse:
         auth=("required" if st.settings.auth_required else ("optional" if st.auth.configured else "off")),
         embedding_cache=EmbeddingCacheStats(entries=len(cache), capacity=cache.max_entries,
                                             **cache.stats().as_dict()),
+        limits=UploadLimits(max_file_bytes=st.settings.max_file_bytes,
+                            max_request_bytes=st.settings.max_request_bytes,
+                            max_reference_files=st.settings.max_reference_files,
+                            max_wait_seconds=st.settings.max_wait_seconds),
+        docs_url=st.settings.docs_url,
     )
 
 

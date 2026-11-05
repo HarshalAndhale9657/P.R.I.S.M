@@ -5,6 +5,44 @@ Running worklog — the **memory of *what happened when***. Newest first. One en
 
 ---
 
+## 2026-11-06 — The live site had no backend; now it does (ADR-0034)
+
+**The report was "not working in production", and it was worse than that: it had never worked since the
+re-architecture.** Vercel has deployed `frontend/` from `main` on every push since the hackathon. The page calls
+`/api/v1/check` on its own origin, and on Vercel nothing serves that path. Reproduced in a headless browser against
+`p-r-i-s-m-psi.vercel.app` before touching anything: *"Check failed (404)."* after 9 s, every time. The suite, lint
+and CI were all green — none of them deploy anything, so none of them could see it.
+
+**What else was out there.** The old Render service is still up and still serves the deleted stylometric engine
+(`/api/analyze`, `/api/cluster`, …) — a public endpoint for the engine HONEST_AUDIT called near-noise. Needs the
+owner's Render account to suspend.
+
+**Choosing a host, with numbers rather than habit.** Hugging Face *Docker* Spaces now require a paid plan for personal
+accounts (their docs, read today); Render's free 512 MB cannot hold torch plus a 470 MB model. Vercel now runs OCI
+containers on Hobby (2 GB / 1 vCPU, 300 s, 4.5 MB bodies, scale-to-zero) — free, on the account the frontend
+already lives on, deployed from git. The catch is the async contract: "202, then poll" assumes the process that
+accepted the job keeps running it and answers the poll. On a scale-to-zero host neither is guaranteed.
+
+**So one request carries a check.** `POST /check?wait=true` holds the request until the worker finishes and answers
+200 with byte-for-byte the body `GET /check/{id}` would give (a test compares them). Past the wait budget it falls
+back to 202. The wait is shielded: a disconnect cancelling the wrapped future would otherwise cancel a *queued*
+job and strand it as `queued` forever. The VPS path is unchanged; the frontend sends `wait=true` everywhere.
+
+**The page learns the rules from the API.** `/health` now publishes the upload caps and the docs URL. On Vercel the
+caps are 4 MiB because the platform refuses larger bodies with a bare 413 the app never sees — so the page has to
+refuse first, with a sentence a person can act on. The same ping wakes a cold container while the visitor is still
+choosing files, and a status line under the button says so instead of leaving a spinner unexplained.
+
+**Smaller things found on the way, all real:** the academic toggle still said "abstracts, not full text" (wrong
+since W4b); `.md` was accepted by the API and refused by the page; oversized, empty or wrong-type reference files
+were dropped **silently** — which reads as "checked, nothing found"; the header's "API" link pointed at a `/docs`
+that prod disables.
+
+**Verified locally:** 369 tests (16 new) · lint clean · browser E2E 2/2 with zero console errors · the probe shows
+exactly one request, `200 POST /api/v1/check?wait=true`, no polling.
+
+---
+
 ## 2026-09-14 — Fixtures that look like real manuscripts, and the two bugs they found in an hour (ADR-0033)
 
 **The item this closes was written as a lesson, not a task.** ADR-0026 and ADR-0028 were both silent, both sat

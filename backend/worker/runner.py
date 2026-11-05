@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import time
+from concurrent.futures import Future
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -78,13 +79,20 @@ class CheckRunner:
 
     def submit(self, req: CheckRequest, *, owner: Optional[str] = None) -> JobRecord:
         """Queue a check. Raises QueueFull when the worker backlog is at capacity."""
+        return self.start(req, owner=owner)[0]
+
+    def start(self, req: CheckRequest, *, owner: Optional[str] = None) -> Tuple[JobRecord, Future]:
+        """Queue a check and also return the future that resolves when it has finished.
+
+        The future resolves to None once the outcome — done or error — is in the store; `_run`
+        never raises. A caller that holds the request open (`?wait=true`, ADR-0034) awaits it."""
         rec = self.store.create(owner=owner)
         try:
-            self.executor.submit(self._run, rec.id, req)
+            fut = self.executor.submit(self._run, rec.id, req)
         except QueueFull:
             self.store.update(rec.id, status="error", error="Server busy.")
             raise
-        return rec
+        return rec, fut
 
     def status(self, job_id: str) -> Optional[JobRecord]:
         return self.store.get(job_id)

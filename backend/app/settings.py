@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     log_format: Literal["text", "json"] = "text"
     log_level: str = "INFO"
     sentry_dsn: str = ""
+    docs_enabled: Optional[bool] = Field(
+        default=None,
+        description="Serve /docs + /openapi.json. Unset = on everywhere except prod. The public demo turns it on.",
+    )
 
     # ── Upload guards ───────────────────────────────────────────────────────
     max_file_bytes: int = 20 * MiB
@@ -50,6 +54,12 @@ class Settings(BaseSettings):
     worker_threads: int = Field(default=2, description="Concurrent checks. Torch already multi-threads inside each.")
     max_pending_jobs: int = Field(default=16, description="Queued (not yet running) checks before 503.")
     job_ttl_seconds: int = Field(default=1800, description="Results are purged from the job store after this.")
+    max_wait_seconds: float = Field(
+        default=240.0, ge=0,
+        description="How long `POST /check?wait=true` holds the request open before falling back to 202 + "
+                    "polling (ADR-0034). Keep it under the host's request timeout — Vercel Hobby cuts at 300 s. "
+                    "0 = ignore `wait`.",
+    )
     max_jobs: int = 200
     database_url: Optional[str] = Field(
         default=None,
@@ -150,6 +160,11 @@ class Settings(BaseSettings):
     @property
     def is_prod(self) -> bool:
         return self.env == "prod"
+
+    @property
+    def docs_url(self) -> Optional[str]:
+        on = self.docs_enabled if self.docs_enabled is not None else not self.is_prod
+        return "/docs" if on else None
 
 
 @lru_cache(maxsize=1)

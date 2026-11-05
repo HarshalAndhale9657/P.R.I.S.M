@@ -292,6 +292,14 @@ class EmbeddingCacheStats(BaseModel):
     hit_rate: float
 
 
+class UploadLimits(BaseModel):
+    """What one check may upload, so a client can refuse an oversized file before sending it (ADR-0034)."""
+    max_file_bytes: int
+    max_request_bytes: int = Field(description="Paper plus every reference, combined.")
+    max_reference_files: int
+    max_wait_seconds: float = Field(description="How long `POST /check?wait=true` holds the request; 0 = never.")
+
+
 class HealthResponse(BaseModel):
     status: Literal["ok", "degraded", "starting"]
     version: str
@@ -304,6 +312,8 @@ class HealthResponse(BaseModel):
     auth: Literal["off", "optional", "required"] = Field(
         default="off", description="off = no verifier configured; optional = tokens verified when sent; required (ADR-0030).")
     embedding_cache: Optional[EmbeddingCacheStats] = None
+    limits: Optional[UploadLimits] = None
+    docs_url: Optional[str] = Field(default=None, description="Interactive API docs path, or null when disabled.")
 
 
 class ErrorResponse(BaseModel):

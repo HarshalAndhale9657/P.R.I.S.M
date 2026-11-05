@@ -44,3 +44,6 @@ research/datasets/pan/
 
 # E2E screenshots (regenerated every run)
 e2e/shots/
+
+# Vercel build output of the static frontend (frontend/scripts/vercel-build.mjs, ADR-0034)
+frontend/dist/

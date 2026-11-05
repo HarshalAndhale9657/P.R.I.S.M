@@ -25,7 +25,7 @@
     })();
     const API = `${API_BASE}/api/v1`;
 
-    const MAX_FILE_MB = 20;
+    const MiB = 1024 * 1024;
 
     const state = {
         paper: null,        // File | null
@@ -33,6 +33,9 @@
         useAcademic: false, // also search OpenAlex
         result: null,       // last API result
         analyzing: false,
+        // Upload caps. These defaults match the server's own; /health replaces them with what this
+        // deployment actually accepts (a host may cap the request body lower — ADR-0034).
+        limits: { maxFileBytes: 20 * MiB, maxRequestBytes: 60 * MiB, maxReferenceFiles: 25 },
     };
 
     const dom = {};
@@ -59,7 +62,11 @@
     }
     function isSupported(file) {
         const n = (file.name || '').toLowerCase();
-        return n.endsWith('.pdf') || n.endsWith('.txt');
+        return n.endsWith('.pdf') || n.endsWith('.txt') || n.endsWith('.md');
+    }
+    function fmtLimit(bytes) { return `${Math.floor(bytes / MiB)} MB`; }
+    function totalBytes(paper, refs) {
+        return (paper ? paper.size : 0) + refs.reduce((n, f) => n + f.size, 0);
     }
     function trim(s, n) {
         s = s || '';
@@ -71,8 +78,8 @@
     // ─── File handling ───
     function setPaper(file) {
         if (!file) return;
-        if (!isSupported(file)) return showError('Your paper must be a PDF or TXT file.');
-        if (file.size > MAX_FILE_MB * 1024 * 1024) return showError(`Your paper exceeds the ${MAX_FILE_MB} MB limit.`);
+        if (!isSupported(file)) return showError('Your paper must be a PDF, TXT or Markdown file.');
+        if (file.size > state.limits.maxFileBytes) return showError(`Your paper is ${fmtBytes(file.size)}; this checker accepts files up to ${fmtLimit(state.limits.maxFileBytes)}.`);
         if (file.size === 0) return showError('That file is empty.');
         state.paper = file;
         hideError();
@@ -82,13 +89,18 @@
 
     function addRefs(files) {
         let added = 0;
+        const skipped = [];
         for (const f of files) {
-            if (!isSupported(f) || f.size === 0 || f.size > MAX_FILE_MB * 1024 * 1024) continue;
+            if (!isSupported(f)) { skipped.push(`${f.name} (not a PDF, TXT or Markdown file)`); continue; }
+            if (f.size === 0) { skipped.push(`${f.name} (empty)`); continue; }
+            if (f.size > state.limits.maxFileBytes) { skipped.push(`${f.name} (over ${fmtLimit(state.limits.maxFileBytes)})`); continue; }
             if (state.refs.some(r => r.name === f.name && r.size === f.size)) continue; // dedup
             state.refs.push(f);
             added++;
         }
-        if (added) hideError();
+        // Say what was left out — a silently dropped reference reads as "checked, nothing found".
+        if (skipped.length) showError(`Not added: ${skipped.join('; ')}.`);
+        else if (added) hideError();
         renderRefChips();
         updateButton();
     }
@@ -308,36 +320,71 @@
         const retry = resp.headers.get('Retry-After');
         if (resp.status === 429) return `You've run several checks in a short time. Please wait ${retry ? retry + ' seconds' : 'a few minutes'} and try again.`;
         if (resp.status === 503) return `The checker is busy right now. Please try again in ${retry ? retry + ' seconds' : 'about half a minute'}.`;
+        // A hosting platform may refuse an oversized body before the API sees it, with no JSON detail.
+        if (resp.status === 413) return body.detail || `The upload is too large for this checker (up to ${fmtLimit(state.limits.maxRequestBytes)} per check, paper plus references). Try fewer or smaller reference files.`;
+        if (resp.status === 404 && !body.detail) return 'The checker service could not be found. Please try again later.';
         return body.detail || `Check failed (${resp.status}).`;
+    }
+
+    /** POST one check. `wait=true` asks the server to answer with the finished check (ADR-0034):
+     *  on a scale-to-zero host nothing is guaranteed to run once the response has gone. */
+    function submitCheck(compareTo) {
+        const fd = new FormData();
+        fd.append('file', state.paper);
+        state.refs.forEach(r => fd.append('references', r));
+        fd.append('use_academic', state.useAcademic ? 'true' : 'false');
+        if (compareTo) fd.append('compare_to', compareTo);
+        return fetch(`${API}/check?wait=true`, { method: 'POST', body: fd, headers: authHeaders() })
+            .catch(() => {   // fetch() rejects only when no response arrived: network, CORS or host down
+                throw new Error('Could not reach the checker service. Check your connection and try again in a minute.');
+            });
     }
 
     async function runCheck() {
         if (!state.paper || (state.refs.length === 0 && !state.useAcademic)) return;
+        const total = totalBytes(state.paper, state.refs);
+        if (total > state.limits.maxRequestBytes) {
+            return showError(`Your paper and references add up to ${fmtBytes(total)}; this checker accepts up to ${fmtLimit(state.limits.maxRequestBytes)} per check. Remove a reference or two and try again.`);
+        }
         state.analyzing = true;
         updateButton();
         showProgress(true);
         const label = document.getElementById('check-progress-label');
-        const setLabel = (status) => {
+        const started = Date.now();
+        let phase = 'uploading';
+        const paint = () => {
             if (!label) return;
-            if (status === 'queued') label.textContent = 'Waiting in queue…';
-            else label.textContent = state.useAcademic ? 'Searching academic databases and matching…' : 'Matching passages…';
+            const secs = Math.round((Date.now() - started) / 1000);
+            let text = phase === 'queued' ? 'Waiting in queue…'
+                : (state.useAcademic ? 'Searching academic databases and matching…' : 'Matching passages…');
+            if (secs >= 3) text += ` ${secs}s`;
+            label.textContent = text;
         };
+        const setLabel = (status) => { phase = status; paint(); };
+        const ticker = setInterval(paint, 1000);
         setLabel('uploading');
 
         try {
-            const fd = new FormData();
-            fd.append('file', state.paper);
-            state.refs.forEach(r => fd.append('references', r));
-            fd.append('use_academic', state.useAcademic ? 'true' : 'false');
             // ADR-0032: checking the same file again is a re-check — ask the server for before/after.
-            if (state.lastJobId && state.paper && state.paper.name === state.lastPaperName) fd.append('compare_to', state.lastJobId);
-
-            const submit = await fetch(`${API}/check`, { method: 'POST', body: fd, headers: authHeaders() });
+            const compareTo = state.lastJobId && state.paper.name === state.lastPaperName ? state.lastJobId : null;
+            let submit = await submitCheck(compareTo);
+            // The earlier check can be gone (expired, a restart, or another instance of a serverless
+            // host). That costs the before/after comparison, not the check itself.
+            if (submit.status === 404 && compareTo) {
+                state.lastJobId = null;
+                submit = await submitCheck(null);
+            }
             if (!submit.ok) throw new Error(await submitError(submit));
-            const { job_id } = await submit.json();
-            state.lastJobId = job_id;
+            const body = await submit.json();
+            state.lastJobId = body.job_id;
             state.lastPaperName = state.paper && state.paper.name;
-            const result = await pollJob(job_id, setLabel);
+            let result;
+            if (submit.status === 200) {           // ?wait=true answered with the finished check
+                if (body.status === 'error') throw new Error(body.error || 'Check failed.');
+                result = body.result;
+            } else {                               // 202: the check outlived the wait — poll for it
+                result = await pollJob(body.job_id, setLabel);
+            }
             state.result = result;
             renderResults(result);
             showView('results');
@@ -345,6 +392,7 @@
             console.error('Originality check failed:', err);
             showError(err.message || 'Check failed. Please try again.');
         } finally {
+            clearInterval(ticker);
             state.analyzing = false;
             showProgress(false);
             updateButton();
@@ -713,7 +761,7 @@
                this without either side copying.`
             : '';
         const coverage = esc(eng.coverage || 'Checked against your uploaded references' +
-            (data.academic_used ? ' and open-access abstracts from OpenAlex/arXiv' : '') +
+            (data.academic_used ? ' and open-access sources from OpenAlex/arXiv' : '') +
             ' — not the full web or subscription journal databases.');
 
         const sources = (data.sources || []).map(s => {
@@ -839,6 +887,73 @@
         showView('upload');
     }
 
+    // ─── Checker reachability (ADR-0034) ───
+    // The demo API scales to zero when idle, so the first request after a quiet spell starts a
+    // container and loads the model. Pinging /health on page load starts that while the visitor is
+    // still choosing files, and tells them honestly what is happening. It also brings back the
+    // upload caps this deployment enforces and whether interactive API docs exist.
+    function setApiStatus(st, text) {
+        const el = document.getElementById('api-status');
+        const tx = document.getElementById('api-status-text');
+        if (!el || !tx) return;
+        el.dataset.state = st;
+        tx.textContent = text;
+    }
+
+    async function fetchHealth(timeoutMs) {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), timeoutMs);
+        try {
+            const r = await fetch(`${API_BASE}/health`, { signal: ctl.signal, cache: 'no-store' });
+            if (!r.ok) throw new Error(`health ${r.status}`);
+            return await r.json();
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    function applyHealth(h) {
+        const lim = h.limits;
+        if (lim) {
+            state.limits = {
+                maxFileBytes: lim.max_file_bytes,
+                maxRequestBytes: lim.max_request_bytes,
+                maxReferenceFiles: lim.max_reference_files,
+            };
+            const mb = fmtLimit(lim.max_file_bytes);
+            document.querySelectorAll('.drop-hint').forEach(p => {
+                if (!p.dataset.base) p.dataset.base = p.textContent;
+                p.textContent = `${p.dataset.base} · up to ${mb}`;
+            });
+        }
+        const apiLink = document.getElementById('api-docs-link');
+        if (apiLink && 'docs_url' in h) {
+            if (h.docs_url) apiLink.href = `${API_BASE}${h.docs_url}`;
+            else apiLink.style.display = 'none';
+        }
+    }
+
+    async function probeApi() {
+        const slow = setTimeout(() => setApiStatus('waking',
+            'Waking the checker up — it sleeps when nobody is using it. This takes up to a minute.'), 2500);
+        try {
+            let h = await fetchHealth(90000);
+            clearTimeout(slow);
+            applyHealth(h);
+            // Up, but the language model is still loading.
+            for (let i = 0; h.status === 'starting' && i < 40; i++) {
+                setApiStatus('waking', 'Loading the language model — the checker will be ready in a few seconds.');
+                await sleep(3000);
+                h = await fetchHealth(30000);
+            }
+            setApiStatus(h.status === 'starting' ? 'waking' : 'ready',
+                h.status === 'starting' ? 'Still loading — a check started now will wait for it.' : 'Checker ready.');
+        } catch (e) {
+            clearTimeout(slow);
+            setApiStatus('offline', "Couldn't reach the checker. It may be restarting — try again in a minute.");
+        }
+    }
+
     // ─── Init ───
     function init() {
         dom.paperDrop = document.getElementById('paper-drop');
@@ -878,6 +993,7 @@
         dom.navCheck.addEventListener('click', () => { if (!state.analyzing) showView('upload'); });
         dom.navResults.addEventListener('click', () => { if (state.result) showView('results'); });
 
+        probeApi();
         console.log('%c🔎 P.R.I.S.M. Originality Checker', 'color:#4f46e5;font-weight:bold;font-size:14px;');
     }
 

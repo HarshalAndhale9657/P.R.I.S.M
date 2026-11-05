@@ -155,7 +155,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         description=_DESCRIPTION,
         version=APP_VERSION,
         lifespan=lifespan,
-        docs_url="/docs" if not settings.is_prod else None,
+        docs_url=settings.docs_url,
         redoc_url=None,
     )
     app.state.settings = settings
