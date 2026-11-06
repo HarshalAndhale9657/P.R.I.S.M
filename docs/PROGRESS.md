@@ -74,6 +74,13 @@ rather than the deleted engine — on 512 MB, answering `status: starting` with 
 log. Either way, two public backends was one too
 many. `PRISM_CONTACT_EMAIL` is now set on `prism-api` (Production, secret) so OpenAlex and arXiv see a polite client.
 
+**Then a hands-on pass in a real browser** (the owner's Chrome, live site): main, cross-lingual and academic checks;
+match → side-by-side comparison; report download and print (intercepted, so no dialog); every client-side refusal
+(wrong type, 5 MB file, 4.8 MB combined, empty and `.docx` references); a corrupt PDF the server must reject; an
+iPhone-sized viewport with no horizontal scroll on either view. Network: one `/health`, one `POST ?wait=true`, no
+polling. Two real defects, both fixed test-first: a mislabelled or **password-protected PDF was told "it may be
+scanned"** although the parser had the right reason, and the summary read **"1 matches · 1 sources"**.
+
 ---
 
 ## 2026-09-14 — Fixtures that look like real manuscripts, and the two bugs they found in an hour (ADR-0033)

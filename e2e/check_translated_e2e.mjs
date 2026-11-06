@@ -38,6 +38,11 @@ try {
     check(translatedBadges >= 1, 'a cross-lingual copy is labelled "Translated"');
     check(langPairs >= 1, 'the language pair (e.g. FR→EN) is shown');
 
+    // One match from one source: the summary must not read "1 matches · 1 sources" (seen live 2026-11-06).
+    const chips = (await page.locator('.cs-chip').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim());
+    log(`[results] chips=${JSON.stringify(chips)}`);
+    check(chips.includes('1 match') && chips.includes('1 source'), 'singular counts read "1 match" and "1 source"');
+
     // Highlight uses the translated colour class
     const trMarks = await page.locator('#doc-view mark.hl-translated').count();
     check(trMarks >= 1, 'the translated passage is highlighted in the document');

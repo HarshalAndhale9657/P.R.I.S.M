@@ -57,9 +57,9 @@ class ParseStage:
                 raise PipelineError(str(exc)) from exc
             ctx.extend_warnings(parsed.warnings)
             if not parsed.text.strip():
-                raise PipelineError(
-                    "No readable text found in the document (it may be scanned or image-only)."
-                )
+                # The parser already knows why (not a PDF, password-protected, image-only): say that.
+                why = " ".join(parsed.warnings) or "The document appears to be empty."
+                raise PipelineError(f"No readable text found in the document. {why}")
             ctx.document = Document(name=ctx.raw_document.name, text=parsed.text,
                                     paragraphs=parsed.paragraphs, page_count=parsed.page_count)
 

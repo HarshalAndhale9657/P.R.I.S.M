@@ -262,6 +262,39 @@ def test_parse_stage_rejects_unreadable_manuscript():
     assert "no readable text" in str(exc.value).lower()
 
 
+def _pdf_bytes(*, text: str = "", **save_kwargs) -> bytes:
+    import pymupdf
+    doc = pymupdf.open()
+    page = doc.new_page()
+    if text:
+        page.insert_text((72, 72), text)
+    return doc.tobytes(**save_kwargs)
+
+
+@pytest.mark.parametrize("name,data,why", [
+    ("broken.pdf", b"this is not really a pdf", "could not be opened as a pdf"),
+    ("locked.pdf", "encrypted", "password-protected"),
+    ("scan.pdf", "blank", "scanned or image-only"),
+    ("empty.txt", b"  \n ", "empty"),
+])
+def test_parse_stage_says_why_the_manuscript_is_unreadable(name, data, why):
+    """The parser knows the cause; the error must carry it. Seen live 2026-11-06: a mislabelled file
+    and a password-protected PDF were both told "it may be scanned or image-only"."""
+    if data == "encrypted":
+        import pymupdf
+        data = _pdf_bytes(text="Text that cannot be read without the password.",
+                          encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="u", owner_pw="o")
+    elif data == "blank":
+        data = _pdf_bytes()
+    with pytest.raises(PipelineError) as exc:
+        ParseStage().run(CheckContext(raw_document=RawInput(name, data)))
+    msg = str(exc.value).lower()
+    assert msg.startswith("no readable text found in the document")
+    assert why in msg
+    if why != "scanned or image-only":
+        assert "scanned" not in msg               # never guess a cause the parser ruled out
+
+
 def test_parse_stage_reports_limit_as_user_safe_error():
     ctx = CheckContext(raw_document=RawInput("big.txt", b"word " * 500))
     with pytest.raises(PipelineError) as exc:

@@ -143,7 +143,7 @@ CI (`.github/workflows/ci.yml`) runs all of these. Check a push without `gh`:
 
 ## Current priorities
 
-**State as of 2026-11-06** (ADR-0034 pass: 369 tests + 18 Postgres-only, lint clean, E2E 2/2):
+**State as of 2026-11-06** (after the live-site pass: 373 tests + 18 Postgres-only, lint clean, all 3 E2E specs pass against production):
 W1–W4b + W8 shipped · licensed PolyForm Noncommercial 1.0.0 · PAN purged from history.
 **Public demo live** at `https://p-r-i-s-m-psi.vercel.app` → API `https://prism-checker-api.vercel.app`
 ([`deploy/VERCEL.md`](deploy/VERCEL.md)). Until 2026-11-06 the site had no backend at all and every check 404'd.

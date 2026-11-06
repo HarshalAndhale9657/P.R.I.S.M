@@ -60,6 +60,7 @@
         const i = Math.floor(Math.log(bytes) / Math.log(1024));
         return (bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1) + ' ' + u[i];
     }
+    const plural = (n, one, many) => (n === 1 ? one : many);
     function isSupported(file) {
         const n = (file.name || '').toLowerCase();
         return n.endsWith('.pdf') || n.endsWith('.txt') || n.endsWith('.md');
@@ -463,9 +464,9 @@
                     ${(ov.translated_pct || 0) > 0 ? bar('Translated', ov.translated_pct, 'hl-translated') : ''}
                     ${reviewPct > 0 ? bar('Needs review', reviewPct, 'hl-review') : ''}
                     <div class="cs-stats">
-                        <span class="cs-chip"><b>${ov.match_count || 0}</b> matches</span>
-                        ${reviewCount > 0 ? `<span class="cs-chip cs-chip-review"><b>${reviewCount}</b> need review</span>` : ''}
-                        <span class="cs-chip"><b>${ov.source_count || 0}</b> sources</span>
+                        <span class="cs-chip"><b>${ov.match_count || 0}</b> ${plural(ov.match_count || 0, 'match', 'matches')}</span>
+                        ${reviewCount > 0 ? `<span class="cs-chip cs-chip-review"><b>${reviewCount}</b> ${plural(reviewCount, 'needs', 'need')} review</span>` : ''}
+                        <span class="cs-chip"><b>${ov.source_count || 0}</b> ${plural(ov.source_count || 0, 'source', 'sources')}</span>
                         <span class="cs-chip"><b>${ov.matched_words || 0}</b>/${ov.total_words || 0} words</span>
                     </div>
                 </div>
@@ -806,7 +807,7 @@
     <section class="rep-score ${scoreBand}">
         <div class="big">${(ov.similarity_pct || 0).toFixed(1)}%</div>
         <div class="lbl">overall similarity</div>
-        <div class="sub">Verbatim ${(ov.verbatim_pct || 0).toFixed(1)}% · Paraphrase ${(ov.paraphrase_pct || 0).toFixed(1)}%${(ov.translated_pct || 0) > 0 ? ` · Translated ${(ov.translated_pct || 0).toFixed(1)}%` : ''} · ${ov.match_count || 0} matches · ${ov.source_count || 0} sources · ${ov.matched_words || 0}/${ov.total_words || 0} words</div>
+        <div class="sub">Verbatim ${(ov.verbatim_pct || 0).toFixed(1)}% · Paraphrase ${(ov.paraphrase_pct || 0).toFixed(1)}%${(ov.translated_pct || 0) > 0 ? ` · Translated ${(ov.translated_pct || 0).toFixed(1)}%` : ''} · ${ov.match_count || 0} ${plural(ov.match_count || 0, 'match', 'matches')} · ${ov.source_count || 0} ${plural(ov.source_count || 0, 'source', 'sources')} ·${ov.matched_words || 0}/${ov.total_words || 0} words</div>
         ${(ov.review_count || 0) > 0 ? `<div class="sub rev">${ov.review_count} match${ov.review_count === 1 ? '' : 'es'} (${(ov.review_pct || 0).toFixed(1)}% of the document) fall below the confidence cutoff and are marked <b>Needs review</b> — not counted as confirmed copying.</div>` : ''}
     </section>
     ${reportRisk(data)}

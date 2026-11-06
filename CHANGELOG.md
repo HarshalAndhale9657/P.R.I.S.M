@@ -5,6 +5,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### 2026-11-06 — Found by a hands-on pass over the live site
+
+#### Fixed
+- **An unreadable manuscript was always blamed on scanning.** The parser knows the cause — not a PDF at all,
+  password-protected, or image-only — and the parse stage replaced it with "it may be scanned or image-only". A
+  locked PDF now says it is locked. Tested for each cause.
+- The results summary read "1 matches · 1 sources" (and "1 need review"), on the page and in the downloaded report.
+  The cross-lingual E2E now asserts the singular.
+
 ### 2026-11-06 — The public demo gets a backend (ADR-0034)
 
 #### Fixed
