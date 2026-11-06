@@ -9,10 +9,9 @@ Check items off with a date. Newest priorities on top.
       (CSS/HTML/README) were written by three past teammates — send each: *"PRISM is now licensed under PolyForm
       Noncommercial 1.0.0; are you OK with your past contributions being licensed under it? A yes here is enough."*
       Record the replies (issue or PROGRESS). If anyone declines, I rewrite those lines.
-- [ ] **Suspend the old Render service** — checked 2026-11-06: `p-r-i-s-m.onrender.com` is **still live** and serves
-      the deleted stylometric engine (`/api/analyze`, `/api/cluster`, …). Render dashboard → the service → *Suspend*
-      (or delete). Needs the owner's Render login. (The Vercel side is resolved: it now serves the current checker
-      with a real backend — ADR-0034.)
+- [x] **Suspend the old Render service** — done 2026-11-06 (dashboard → P.R.I.S.M → *Suspend*; `x-render-routing:
+      suspend-by-user`). It had been auto-deploying `main` (last build `8e98d69`) on a 512 MB instance that could not
+      load the model. *Resume* in the dashboard undoes it; the public demo is Vercel only (ADR-0034).
 
 ## 🟠 Now — finish the core (ADR-0016; pretrained-first, plagiarism-first, public data, NO PAN)
 - [~] **W5 · Selective cross-encoder fine-tune** — kit ready (`backend/training/`, 8 gate tests, self-enforcing

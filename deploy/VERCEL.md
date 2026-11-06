@@ -25,6 +25,7 @@ here changes a threshold or a model, and rerank stays off.
   | `PORT` | `8000` | the image runs as a non-root user, which cannot bind port 80 (Vercel's default) |
   | `PRISM_ALLOWED_ORIGINS` | `https://p-r-i-s-m-psi.vercel.app` | CORS: the page calls the API cross-origin |
   | `PRISM_DOCS_ENABLED` | `true` | serve `/docs` so the header's "API" link works |
+  | `PRISM_CONTACT_EMAIL` | the owner's address (Production, *Sensitive*) | `mailto` in the User-Agent to OpenAlex (polite pool), arXiv and OA PDF hosts; never returned by the API |
 
   Platform constraints (body caps, wait budget, trusted proxy, one torch thread) are baked into
   `Dockerfile.vercel`, not set here.

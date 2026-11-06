@@ -68,7 +68,11 @@ source via OpenAlex), zero console errors in each. API paths: real PDF ✓; `.do
 number to watch: **academic match = 84.9 s on 1 vCPU** (retrieve 7.1 s) — bounded by the 6 000-sentence cap, inside
 the 240 s wait for one check, not for several at once. Recorded in `deploy/VERCEL.md`.
 
-**Still needs the owner:** suspend the Render service (no credentials here).
+**Later the same day, with the owner's browser session:** the Render service is **suspended** (`x-render-routing:
+suspend-by-user`). Its dashboard showed it had auto-deployed `8e98d69`, so by then it was serving this checker
+rather than the deleted engine — on 512 MB, answering `status: starting` with "instance failed" events in its
+log. Either way, two public backends was one too
+many. `PRISM_CONTACT_EMAIL` is now set on `prism-api` (Production, secret) so OpenAlex and arXiv see a polite client.
 
 ---
 

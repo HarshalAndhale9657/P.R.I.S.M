@@ -168,9 +168,8 @@ Full narrative in [`docs/PROGRESS.md`](docs/PROGRESS.md) (newest entry first); d
    **What remains — W11 payments + legal, W12 polish + launch — needs the owner's accounts and decisions first.**
 
 **Owner decisions still open** (TODO 🔴, none blocking): the legal copyright holder for `NOTICE`; consent from
-three past teammates for ~176 surviving boilerplate lines; **suspending the old Render service**
-(`p-r-i-s-m.onrender.com` still serves the deleted stylometric engine — confirmed live 2026-11-06; no Render
-credentials on this machine).
+three past teammates for ~176 surviving boilerplate lines. (The old Render service `p-r-i-s-m.onrender.com` was
+**suspended 2026-11-06** — it had been auto-deploying `main`; the public demo is Vercel only, ADR-0034.)
 
 **Before claiming anything works, run the Verify block above.** This project's rule is that a number is only
 real if it was measured — two defaults changed on 2026-09-06 purely because measurement contradicted intuition.
