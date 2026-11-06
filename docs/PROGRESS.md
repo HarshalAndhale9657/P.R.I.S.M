@@ -41,6 +41,25 @@ that prod disables.
 **Verified locally:** 369 tests (16 new) · lint clean · browser E2E 2/2 with zero console errors · the probe shows
 exactly one request, `200 POST /api/v1/check?wait=true`, no polling.
 
+**The first deploy reported "Ready" and served 404.** I created `prism-api` with framework `null`, which is "Other",
+and the container preset is only *auto*-selected when nothing else is: `vercel build` finished in 102 ms with no
+output. A green status is not a working service — the probe caught it, not the dashboard. Set the preset to
+`container`, redeployed: buildah built `Dockerfile.vercel` (confirmed from the build log, not assumed), 4 min,
+image pushed to Vercel's registry.
+
+**Verified in production** (`p-r-i-s-m-psi.vercel.app` → `prism-checker-api.vercel.app`): cold `/health` answered in
+**4.7 s** (`status: starting` while the model loads); CORS allows exactly the frontend origin; `/docs` serves. The
+same headless probe that failed before now returns a full report in **8.1 s from a cold container**, one request,
+zero console errors.
+
+**CI then told me two things I had not asked about, both real.** (1) The lockfile audit found **71 advisories**
+published since September, in pillow, filelock, pyjwt, urllib3, certifi and setuptools — the production image
+installs exactly that lock. Six packages moved with `uv --upgrade-package` seeded from the old lock, so torch and
+transformers did not; 71 → 0, suite green, STS-B/MRPC/QQP gate green with QQP unchanged to three decimals.
+(2) The benchmark gate died before measuring anything: unpinned `datasets` pulled pyarrow 26, which needs NumPy ≥ 2,
+and `fetch_datasets` reported that as "needs `datasets`". Reproduced in a clean venv; pinned in
+`requirements-eval.txt`. It hid for two months behind a dataset cache that had just expired.
+
 ---
 
 ## 2026-09-14 — Fixtures that look like real manuscripts, and the two bugs they found in an hour (ADR-0033)

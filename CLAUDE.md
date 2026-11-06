@@ -31,8 +31,9 @@ cd backend
 venv\Scripts\python -m ruff check .                              # blocking in CI
 venv\Scripts\python -m pytest                                    # 100+ offline tests, coverage floor 80%
 venv\Scripts\python scripts\eval_matcher.py                      # synthetic SMOKE (not a quality gate)
-venv\Scripts\python -m eval.run_pairs stsb mrpc qqp --gate       # the REAL gate (fetch sets first: -m eval.fetch_datasets stsb mrpc qqp --limit 3000)
-venv\Scripts\python -m pip_audit --strict --no-deps --disable-pip -r requirements.lock   # blocking in CI (ADR-0027)
+venv\Scripts\python -m eval.run_pairs stsb mrpc qqp --gate       # the REAL gate (pip install -r requirements-eval.txt; fetch sets first: -m eval.fetch_datasets stsb mrpc qqp --limit 3000)
+(Get-Content requirements.lock) -replace '\+cpu$','' | Set-Content $env:TEMP\audit-lock.txt   # torch X+cpu is not on PyPI; CI strips it too
+venv\Scripts\python -m pip_audit --strict --no-deps --disable-pip -r $env:TEMP\audit-lock.txt   # blocking in CI (ADR-0027)
 venv\Scripts\python scripts\pg_tests.py                             # the WHOLE suite vs an embedded Postgres — no skips (ADR-0031)
 cd ..\e2e && npm install && node run.mjs                         # browser E2E (both servers running)
 docker build -t prism-backend backend                            # the production image
@@ -96,7 +97,11 @@ CI (`.github/workflows/ci.yml`) runs all of these. Check a push without `gh`:
 - **Dependencies are audited against `requirements.lock`, not a fresh resolve** (ADR-0027) — the lock is what the
   production image installs. Keep the lock **ASCII**: `pip-audit` decodes requirements with the platform codepage
   and an em dash in the header broke it on Windows. Regenerate the lock with the `uv pip compile` line in its own
-  header, then re-run the audit.
+  header, then re-run the audit. To clear advisories **without moving torch/transformers** (which would move the
+  gates), add `--upgrade-package <pkg>` per vulnerable package and point `-o` at a copy of the current lock body —
+  uv only keeps pins it finds in the output file; an empty `-o` re-resolves everything (2026-11-06).
+- **The benchmark job's own deps are pinned** in `requirements-eval.txt` (`datasets` + `pyarrow`): a floating
+  pyarrow needed NumPy ≥ 2 against the app's 1.26.4 and the gate could not start. Move them together.
 - Cross-encoder rerank (W4) is **opt-in** (`PRISM_RERANK=true`, image built with `PRISM_BAKE_RERANK=1`) until
   latency is measured on the real VPS.
 - **Job state:** in-process memory by default; set `PRISM_DATABASE_URL` for `PostgresJobStore` (ADR-0029) — then

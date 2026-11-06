@@ -13,7 +13,10 @@ here changes a threshold or a model, and rerank stays off.
 ## One-time setup
 
 **1. The API project.** Vercel dashboard → *Add New → Project* → import this repo, then:
-- *Root Directory* `backend`; *Framework Preset* is picked up from `backend/Dockerfile.vercel` (Container).
+- *Root Directory* `backend`; *Framework Preset* **Container** — set it explicitly
+  (`vercel project update prism-api --framework container`). It is only auto-selected when nothing else is: a project
+  left on "Other" builds **nothing** in ~100 ms, reports *Ready*, and serves 404 (seen on the first deploy, 2026-11-06).
+  With the preset set, the build uses `Dockerfile.vercel` in preference to the VPS `Dockerfile`.
 - *Settings → Git → Ignored Build Step*: `git diff --quiet HEAD^ HEAD -- .` (builds only when `backend/` changed).
 - *Environment Variables* (Production and Preview):
 

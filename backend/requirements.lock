@@ -18,7 +18,7 @@ anyio==4.15.1
     #   watchfiles
 arxiv==4.0.1
     # via -r requirements.txt
-certifi==2026.7.22
+certifi==2026.10.23
     # via
     #   httpcore
     #   httpx
@@ -41,7 +41,7 @@ cryptography==50.0.1
     #   pyjwt
 fastapi==0.141.1
     # via -r requirements.txt
-filelock==3.32.5
+filelock==4.2.9
     # via
     #   huggingface-hub
     #   torch
@@ -106,7 +106,7 @@ pdfminer-six==20260107
     # via pdfplumber
 pdfplumber==0.11.10
     # via -r requirements.txt
-pillow==12.3.0
+pillow==13.0.0
     # via pdfplumber
 psycopg==3.3.5
     # via -r requirements.txt
@@ -126,7 +126,7 @@ pydantic-settings==2.15.0
     # via -r requirements.txt
 pygments==2.21.0
     # via rich
-pyjwt==2.13.0
+pyjwt==2.15.0
     # via -r requirements.txt
 pymupdf==1.28.2
     # via -r requirements.txt
@@ -164,7 +164,7 @@ scipy==1.17.1
     #   sentence-transformers
 sentence-transformers==6.0.0
     # via -r requirements.txt
-setuptools==84.0.0
+setuptools==84.2.1
     # via torch
 shellingham==1.5.4
     # via typer
@@ -209,7 +209,7 @@ typing-inspection==0.4.4
     #   fastapi
     #   pydantic
     #   pydantic-settings
-urllib3==2.7.0
+urllib3==2.8.0
     # via requests
 uvicorn==0.30.0
     # via -r requirements.txt

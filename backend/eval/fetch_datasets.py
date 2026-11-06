@@ -9,7 +9,7 @@ Nothing is fetched implicitly — you run this on purpose, per dataset.
     python -m eval.fetch_datasets mrpc stsb --split validation --limit 2000
     python -m eval.fetch_datasets pawsx --lang de
 
-Requires `pip install datasets`. Licences/terms are the datasets' own — see
+Requires the pinned eval set: `pip install -r requirements-eval.txt`. Licences/terms are the datasets' own — see
 eval/data/README.md. These sets are for evaluation of OUR pipeline; we do not
 redistribute them.
 """
@@ -118,8 +118,11 @@ def main(argv=None) -> int:
 
     try:
         import datasets  # noqa: F401
-    except ImportError:
-        print("This needs HuggingFace `datasets`.  Install it:  pip install datasets", file=sys.stderr)
+    except ImportError as exc:
+        # Say what actually failed: "installed but broken" (e.g. a pyarrow that needs a newer
+        # NumPy) and "not installed" need different fixes, and the old message hid the first.
+        print(f"Could not import HuggingFace `datasets`: {exc}\n"
+              "Install the pinned eval set:  pip install -r requirements-eval.txt", file=sys.stderr)
         return 2
 
     for name in args.datasets:

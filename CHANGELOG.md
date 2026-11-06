@@ -37,6 +37,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
   re-check whose earlier job is gone retries without `compare_to` instead of failing.
 - `tests/test_serverless.py` (11) and `tests/test_deploy_config.py` (5); `deploy/VERCEL.md` runbook.
 
+#### Security
+- **71 advisories cleared from the production lockfile** (CI's audit went red on the first push since September —
+  they were published after the lock). Six packages moved, nothing else: `pillow` 12.3.0→13.0.0 (39),
+  `filelock` 3.32.5→4.2.9 (12), `pyjwt` 2.13.0→2.15.0 (14; pinned in `requirements.txt`), `urllib3` 2.7.0→2.8.0 (3),
+  `certifi` and `setuptools`. Regenerated with `uv --upgrade-package` seeded from the existing lock so torch and
+  transformers stayed put; full suite and the STS-B/MRPC/QQP gate pass unchanged (QQP R=0.856, FPR=0.257).
+
+#### Fixed (CI)
+- **The benchmark gate could not start**: it installed `datasets` unpinned, which floated to a pyarrow (26) that
+  requires NumPy ≥ 2 while the app pins 1.26.4. `eval.fetch_datasets` swallowed the ImportError as "needs
+  `datasets`". It only surfaced now because the dataset cache had expired. Pinned in `requirements-eval.txt`;
+  the script now prints the real import error.
+
 ### 2026-09-14 — Realistic fixtures, and the two parser bugs they found (ADR-0033)
 
 #### Added
