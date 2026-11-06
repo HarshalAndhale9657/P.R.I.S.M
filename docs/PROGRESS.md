@@ -58,7 +58,17 @@ installs exactly that lock. Six packages moved with `uv --upgrade-package` seede
 transformers did not; 71 → 0, suite green, STS-B/MRPC/QQP gate green with QQP unchanged to three decimals.
 (2) The benchmark gate died before measuring anything: unpinned `datasets` pulled pyarrow 26, which needs NumPy ≥ 2,
 and `fetch_datasets` reported that as "needs `datasets`". Reproduced in a clean venv; pinned in
-`requirements-eval.txt`. It hid for two months behind a dataset cache that had just expired.
+`requirements-eval.txt`. It hid for two months behind a dataset cache that had just expired. **CI on `8e98d69`: all
+six jobs green.**
+
+**Production, after the patched image deployed:** all three browser E2E specs pass **against the live site**
+(`E2E_BASE_URL=https://p-r-i-s-m-psi.vercel.app/`) — main flow 14/14, cross-lingual, and academic search (finds the
+source via OpenAlex), zero console errors in each. API paths: real PDF ✓; `.docx` → 400 with the app's message;
+4.3 MB → the app's own 413 ("maximum 4 MB"); 5 MB → the platform's plain 413, which the page pre-empts. The one
+number to watch: **academic match = 84.9 s on 1 vCPU** (retrieve 7.1 s) — bounded by the 6 000-sentence cap, inside
+the 240 s wait for one check, not for several at once. Recorded in `deploy/VERCEL.md`.
+
+**Still needs the owner:** suspend the Render service (no credentials here).
 
 ---
 

@@ -50,6 +50,18 @@ cd e2e && E2E_BASE_URL=https://p-r-i-s-m-psi.vercel.app/ node check_e2e.mjs     
 
 ## What to expect
 
+Measured on Hobby (1 vCPU) on 2026-11-06, `timings_ms` from the API:
+
+| check | parse | retrieve | match | notes |
+|---|---|---|---|---|
+| e2e fixture paper + 1 reference (TXT) | <1 ms | — | ~0.5 s | browser round trip 8.1 s **from a cold container** |
+| 1-page PDF + 1 reference | 11 ms | — | 1.6 s | |
+| academic search, 2-paragraph paper | <1 ms | 7.1 s | **84.9 s** | dominated by embedding open-access full text |
+
+Academic mode is the expensive path: the cost is the source corpus, which `PRISM_MAX_SOURCE_SENTENCES` (6 000) caps,
+so it stays inside the 240 s wait for one check at a time. Two concurrent academic checks on one vCPU roughly
+double it; past 240 s the API answers 202 and the page polls, which a scale-to-zero host does not guarantee.
+
 - **Cold start** after 5 idle minutes: the container starts and loads the model. The page pings `/health` on load
   so this usually happens while the visitor picks files; the status line under the button says so.
 - **4 MB** per check (paper + references): Vercel caps request bodies at 4.5 MB. The page reads the cap from
