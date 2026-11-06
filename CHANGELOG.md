@@ -13,6 +13,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
   locked PDF now says it is locked. Tested for each cause.
 - The results summary read "1 matches · 1 sources" (and "1 need review"), on the page and in the downloaded report.
   The cross-lingual E2E now asserts the singular.
+- The API docs (`/docs`) still described academic coverage as "OpenAlex/arXiv abstracts" — wrong since W4b matches
+  open-access full text. Same fix as the page's toggle copy.
 
 ### 2026-11-06 — The public demo gets a backend (ADR-0034)
 

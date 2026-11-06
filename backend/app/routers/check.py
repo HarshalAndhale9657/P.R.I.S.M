@@ -58,7 +58,8 @@ async def submit_check(
     principal: Optional[Principal] = Depends(current_principal),
     file: UploadFile = File(..., description="The manuscript to check (PDF, TXT or MD)."),
     references: List[UploadFile] = File(default=[], description="Reference sources to compare against."),
-    use_academic: bool = Form(default=False, description="Also search OpenAlex + arXiv abstracts."),
+    use_academic: bool = Form(default=False, description="Also search OpenAlex + arXiv (open-access full "
+                                                                 "text where a PDF is available, else the abstract)."),
     compare_to: Optional[str] = Form(default=None, description="Job id of an earlier check of this manuscript "
                                                                 "to compare against (before/after re-check)."),
     wait: bool = Query(default=False, description="Hold the request until the check finishes (up to the server's "

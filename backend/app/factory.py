@@ -34,11 +34,13 @@ logger = logging.getLogger("prism")
 
 _DESCRIPTION = """
 Source-attribution originality checker. Upload a manuscript plus reference
-sources (and/or search open-access abstracts) and receive localized verbatim,
+sources (and/or search open-access literature) and receive localized verbatim,
 paraphrase and translated matches with an explicit confidence band.
 
 This is a self-check aid, not a determination of misconduct. Coverage is limited
-to what you upload plus OpenAlex/arXiv abstracts — never the full web.
+to what you upload plus open-access papers found on OpenAlex/arXiv — matched on
+full text where an open-access PDF is available, otherwise the abstract. Never
+the full web.
 """
 
 
