@@ -27,6 +27,11 @@ backend/eval/data/*/
 
 # Tooling + OS noise
 .pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.ipynb_checkpoints/
 *.log
 .DS_Store
 Thumbs.db
