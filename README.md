@@ -208,8 +208,7 @@ v1 was built by a team; v2 (40 commits, August–November 2026) is by Harshal An
 
 - [@HarshalAndhale9657](https://github.com/HarshalAndhale9657) (Harshal Andhale): 74 of 99 commits on `main`. In
   v1, the spaCy feature extractor, HDBSCAN clustering and GPT-4o report layer. All of v2: matcher, pipeline, API,
-  worker, evaluation harness, CI, frontend, deployment. 34 v2 commits carry a `Co-Authored-By: Claude` trailer;
-  [`CLAUDE.md`](CLAUDE.md) is the guide used with AI coding assistants.
+  worker, evaluation harness, CI, frontend, deployment.
 - [@vedantsable56](https://github.com/vedantsable56): v1 scaffolding, FastAPI upload endpoint, semantic source
   tracing, first README.
 - [@AT512-dev](https://github.com/AT512-dev): v1 HDBSCAN small-sample fallback, GPT-4o reasoning layer and
